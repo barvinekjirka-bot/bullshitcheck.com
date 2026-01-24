@@ -1,0 +1,71 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-base-50 text-base-800;
+  background-image: radial-gradient(circle at 10% 20%, rgba(45, 212, 191, 0.12), transparent 30%),
+    radial-gradient(circle at 90% 10%, rgba(251, 191, 36, 0.18), transparent 35%),
+    linear-gradient(180deg, #f7f9fc 0%, #eef2f8 60%, #f7f9fc 100%);
+  min-height: 100vh;
+}
+
+.dark body {
+  @apply bg-base-900 text-base-100;
+  background-image: radial-gradient(circle at 20% 20%, rgba(45, 212, 191, 0.2), transparent 35%),
+    radial-gradient(circle at 80% 0%, rgba(251, 191, 36, 0.12), transparent 30%),
+    linear-gradient(180deg, #0b0d10 0%, #14161b 60%, #0b0d10 100%);
+}
+
+.card {
+  @apply rounded-xl border border-base-100/40 bg-white/80 shadow-soft backdrop-blur dark:border-base-700/60 dark:bg-base-800/70;
+}
+
+.badge {
+  @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide;
+}
+
+.badge-ok {
+  @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200;
+}
+
+.badge-risk {
+  @apply bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200;
+}
+
+.badge-bad {
+  @apply bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200;
+}
+
+.kpi-value {
+  @apply text-2xl font-semibold;
+}
+
+.skeleton {
+  @apply animate-pulse rounded-lg bg-base-100/80 dark:bg-base-700/60;
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.float-in {
+  animation: float-in 0.5s ease forwards;
+}
