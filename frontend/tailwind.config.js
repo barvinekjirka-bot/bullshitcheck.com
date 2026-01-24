@@ -1,12 +1,12 @@
 /** @type {import('tailwindcss').Config} */
-export default {
+module.exports = {
   darkMode: "class",
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       borderRadius: {
         xl: "16px",
-        lg: "12px"
+        lg: "12px",
       },
       colors: {
         base: {
@@ -19,31 +19,31 @@ export default {
           300: "#9AA3B2",
           200: "#CBD1DB",
           100: "#E8ECF2",
-          50: "#F7F9FC"
+          50: "#F7F9FC",
         },
         accent: {
           500: "#2DD4BF",
           600: "#14B8A6",
-          700: "#0F766E"
+          700: "#0F766E",
         },
         amber: {
           500: "#FBBF24",
-          600: "#F59E0B"
+          600: "#F59E0B",
         },
         rose: {
           500: "#FB7185",
-          600: "#F43F5E"
-        }
+          600: "#F43F5E",
+        },
       },
       boxShadow: {
         soft: "0 10px 30px rgba(15, 23, 42, 0.08)",
-        glow: "0 0 0 1px rgba(45, 212, 191, 0.3), 0 12px 32px rgba(45, 212, 191, 0.25)"
+        glow: "0 0 0 1px rgba(45, 212, 191, 0.3), 0 12px 32px rgba(45, 212, 191, 0.25)",
       },
       fontFamily: {
         sans: ["Space Grotesk", "ui-sans-serif", "system-ui"],
-        mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular"]
-      }
-    }
+        mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular"],
+      },
+    },
   },
-  plugins: []
+  plugins: [],
 };
