@@ -1,7 +1,0 @@
-{
-  "/page": "app/page.js",
-  "/upload/page": "app/upload/page.js",
-  "/dashboard/page": "app/dashboard/page.js",
-  "/rules/page": "app/rules/page.js",
-  "/actions/page": "app/actions/page.js"
-}
