@@ -37,7 +37,7 @@ docker-compose up --build
 ## API (current scaffold)
 
 - Auth: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`
-- Runs: `POST /runs`, `POST /runs/{id}/upload`, `POST /runs/{id}/validate`, `POST /runs/{id}/compute`, `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/export.xlsx`
+- Runs: `POST /runs`, `POST /runs/{id}/upload`, `POST /runs/{id}/validate`, `POST /runs/{id}/compute`, `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/export.xlsx`, `DELETE /runs/{id}`
 - Rules: `GET/POST/PUT/DELETE /rules/{rule_type}`
 
 ## Notes

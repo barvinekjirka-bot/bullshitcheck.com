@@ -1,5 +1,6 @@
 from datetime import datetime
 from pathlib import Path
+import shutil
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import StreamingResponse
 from app.models.schemas import RunCreate, RunOut, ValidationReport, ComputeResult
@@ -85,3 +86,17 @@ def export_run(run_id: str):
         raise HTTPException(status_code=404, detail="Run not computed")
     file = export_xlsx(result)
     return StreamingResponse(file, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.delete("/{run_id}")
+def delete_run(run_id: str):
+    if run_id not in storage.RUNS:
+        raise HTTPException(status_code=404, detail="Run not found")
+    upload_root = Path(settings.upload_dir)
+    run_dir = upload_root / run_id
+    if run_dir.exists() and run_dir.is_dir():
+        shutil.rmtree(run_dir)
+    storage.RUNS.pop(run_id, None)
+    storage.RUN_FILES.pop(run_id, None)
+    storage.RUN_RESULTS.pop(run_id, None)
+    return {"status": "deleted"}
