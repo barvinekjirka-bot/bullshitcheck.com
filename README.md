@@ -42,4 +42,6 @@ docker-compose up --build
 
 ## Notes
 
-The compute engine and rules validation are minimal stubs to wire the UI. Extend `backend/app/services/compute.py` and `backend/app/services/validate.py` to cover the full constraint set.
+The compute engine includes deterministic checks for capacity/setup, time windows, campaigns, shared resources, materials, MOQ/pack, and frozen constraints. Extend `backend/app/services/compute.py` for richer sequencing and multi-week heuristics.
+
+Uploads are stored locally under `backend/uploads/<run_id>/` and are not committed to git.

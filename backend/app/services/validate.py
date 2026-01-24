@@ -24,9 +24,12 @@ def validate_files(files: Dict[str, Dict]) -> Dict:
     issues: List[Dict] = []
     summaries = []
     missing_required = 0
+    present_templates = set()
 
     for item in files.values():
         template = infer_template(item["name"])
+        if template in REQUIRED_TEMPLATES:
+            present_templates.add(template)
         columns = [c.lower().strip() for c in item["columns"]]
         summaries.append({
             "name": item["name"],
@@ -43,6 +46,13 @@ def validate_files(files: Dict[str, Dict]) -> Dict:
                     "message": f"Missing columns in {item['name']}: {', '.join(missing)}",
                     "suggestion": "Map or rename the columns to canonical names.",
                 })
+    missing_templates = [k for k in REQUIRED_TEMPLATES.keys() if k not in present_templates]
+    if missing_templates:
+        issues.append({
+            "severity": "warning",
+            "message": f"Missing templates: {', '.join(missing_templates)}",
+            "suggestion": "Upload the missing CSVs to get full constraint coverage.",
+        })
     score = max(10, 100 - missing_required * 8)
     if not issues:
         issues.append({
