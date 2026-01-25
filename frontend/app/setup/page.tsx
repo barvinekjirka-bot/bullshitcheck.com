@@ -24,6 +24,14 @@ export default function SetupPage() {
   const [error, setError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [modules, setModules] = useState({
+    changeovers: false,
+    campaigns: false,
+    timeWindows: false,
+    sharedResources: false,
+    parameters: false,
+    frozen: false,
+  });
 
   const qualityTone = useMemo(() => {
     if (!validation) return "neutral" as const;
@@ -182,6 +190,61 @@ export default function SetupPage() {
               />
             ))
           )}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Optional modules" subtitle="Enable when data is ready" />
+        <div className="grid gap-4 md:grid-cols-2">
+          {[
+            {
+              key: "changeovers",
+              label: "Cleaning & changeovers",
+              files: "setup_changeovers.csv",
+            },
+            {
+              key: "campaigns",
+              label: "Campaign rules",
+              files: "setup_campaign_rules.csv",
+            },
+            {
+              key: "timeWindows",
+              label: "Time windows",
+              files: "setup_time_windows.csv",
+            },
+            {
+              key: "sharedResources",
+              label: "Shared resources",
+              files: "setup_shared_resources.csv + setup_resource_usage.csv",
+            },
+            {
+              key: "parameters",
+              label: "MOQ / pack rounding",
+              files: "setup_parameters.csv",
+            },
+            {
+              key: "frozen",
+              label: "Frozen windows",
+              files: "setup_frozen.csv",
+            },
+          ].map((item) => (
+            <label
+              key={item.key}
+              className="flex items-start gap-3 rounded-xl border border-base-200 p-4 text-sm text-base-600 dark:border-base-700 dark:text-base-200"
+            >
+              <input
+                type="checkbox"
+                checked={modules[item.key as keyof typeof modules]}
+                onChange={(event) =>
+                  setModules((prev) => ({ ...prev, [item.key]: event.target.checked }))
+                }
+              />
+              <span>
+                <span className="block font-semibold text-base-800 dark:text-base-50">{item.label}</span>
+                <span className="text-xs text-base-400">Requires: {item.files}</span>
+              </span>
+            </label>
+          ))}
         </div>
       </Card>
     </div>
