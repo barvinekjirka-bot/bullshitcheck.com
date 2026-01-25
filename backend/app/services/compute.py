@@ -55,7 +55,8 @@ def _normalize(df: pd.DataFrame) -> pd.DataFrame:
 def _get_df(files: Dict[str, Dict[str, Any]], key: str) -> pd.DataFrame:
     for item in files.values():
         name = item["name"].lower()
-        if key in name:
+        base = name.split(".")[0]
+        if key == base or key in base:
             return _normalize(item["data"])
     return pd.DataFrame()
 
@@ -83,12 +84,12 @@ def _map_lookup(df: pd.DataFrame, keys: List[str], value_col: str) -> Dict[Tuple
     }
 
 
-def _avg_setup_by_line(setup_matrix: pd.DataFrame) -> Dict[str, float]:
-    if setup_matrix.empty or "line" not in setup_matrix.columns:
+def _avg_setup_by_line(changeovers: pd.DataFrame) -> Dict[str, float]:
+    if changeovers.empty or "line" not in changeovers.columns:
         return {}
-    if "setup_hours" not in setup_matrix.columns:
+    if "setup_hours" not in changeovers.columns:
         return {}
-    grouped = setup_matrix.groupby("line")["setup_hours"].mean().to_dict()
+    grouped = changeovers.groupby("line")["setup_hours"].mean().to_dict()
     return {str(k): float(v) for k, v in grouped.items()}
 
 
@@ -112,7 +113,7 @@ def _is_frozen(row: pd.Series, frozen: pd.DataFrame) -> bool:
     return False
 
 
-def _match_time_window(row: pd.Series, time_windows: pd.DataFrame, family_map: pd.DataFrame) -> bool:
+def _match_time_window(row: pd.Series, time_windows: pd.DataFrame, setup_skus: pd.DataFrame) -> bool:
     if time_windows.empty:
         return True
     week = str(row.get("week"))
@@ -120,12 +121,12 @@ def _match_time_window(row: pd.Series, time_windows: pd.DataFrame, family_map: p
     line = str(row.get("line"))
     family = None
     campaign = None
-    if not family_map.empty and "sku" in family_map.columns:
-        match = family_map[family_map["sku"].astype(str) == sku]
+    if not setup_skus.empty and "sku" in setup_skus.columns:
+        match = setup_skus[setup_skus["sku"].astype(str) == sku]
         if not match.empty:
             family = match.iloc[0].get("family")
             campaign = match.iloc[0].get("campaign_group")
-    for _, tw in time_windows.iterrows():
+    for tw in time_windows.to_dict(orient="records"):
         scope = str(tw.get("scope", "")).upper()
         target = str(tw.get("sku_or_family", ""))
         line_match = str(tw.get("line", ""))
@@ -143,27 +144,55 @@ def _match_time_window(row: pd.Series, time_windows: pd.DataFrame, family_map: p
     return True
 
 
-def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
-    production = _get_df(files, "production_plan")
-    rates = _get_df(files, "rates")
-    capacities = _get_df(files, "capacities")
-    family_map = _get_df(files, "family_map")
-    setup_matrix = _get_df(files, "setup_matrix")
-    campaign_rules = _get_df(files, "campaign_rules")
-    time_windows = _get_df(files, "time_windows")
-    resources = _get_df(files, "resources")
-    sku_resource_usage = _get_df(files, "sku_resource_usage")
-    bom = _get_df(files, "bom")
-    inventory = _get_df(files, "inventory")
-    inbound = _get_df(files, "inbound")
-    parameters = _get_df(files, "parameters")
-    frozen = _get_df(files, "frozen")
-    demand = _get_df(files, "demand")
+def _build_baseline_plan(
+    demand: pd.DataFrame,
+    setup_lines: pd.DataFrame,
+    setup_rates: pd.DataFrame,
+) -> pd.DataFrame:
+    if demand.empty:
+        return pd.DataFrame(columns=["week", "sku", "line", "qty"])
+
+    demand = demand.copy()
+    demand["sku"] = demand["sku"].astype(str)
+    demand["week"] = demand["week"].astype(str)
+
+    line_default = "LINE-1"
+    if not setup_lines.empty and "line" in setup_lines.columns:
+        line_default = str(setup_lines.iloc[0].get("line"))
+
+    sku_primary_line = {}
+    if not setup_rates.empty and {"sku", "line", "rate_per_hour"}.issubset(setup_rates.columns):
+        for sku, group in setup_rates.groupby("sku"):
+            best = group.sort_values(by="rate_per_hour", ascending=False).iloc[0]
+            sku_primary_line[str(sku)] = str(best.get("line"))
+
+    demand["line"] = demand["sku"].map(lambda s: sku_primary_line.get(str(s), line_default))
+    demand = demand.rename(columns={"qty": "qty"})
+    return demand[["week", "sku", "line", "qty"]]
+
+
+def compute_plan(setup_files: Dict[str, Dict[str, Any]], run_files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    setup_skus = _get_df(setup_files, "setup_skus")
+    setup_lines = _get_df(setup_files, "setup_lines")
+    setup_rates = _get_df(setup_files, "setup_rates")
+    setup_bom = _get_df(setup_files, "setup_bom")
+    changeovers = _get_df(setup_files, "setup_changeovers")
+    campaign_rules = _get_df(setup_files, "setup_campaign_rules")
+    time_windows = _get_df(setup_files, "setup_time_windows")
+    shared_resources = _get_df(setup_files, "setup_shared_resources")
+    resource_usage = _get_df(setup_files, "setup_resource_usage")
+    parameters = _get_df(setup_files, "setup_parameters")
+    frozen = _get_df(setup_files, "setup_frozen")
+
+    run_demand = _get_df(run_files, "run_demand")
+    run_inventory = _get_df(run_files, "run_inventory")
+    run_inbound = _get_df(run_files, "run_inbound")
+    production_plan = _get_df(run_files, "run_production_plan")
 
     actions: List[Dict[str, Any]] = []
     constraints: List[Dict[str, Any]] = []
 
-    if production.empty or rates.empty or capacities.empty:
+    if setup_rates.empty or setup_lines.empty:
         return {
             "kpis": {
                 "infeasible_count": 0,
@@ -173,21 +202,23 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             },
             "constraints": [
                 {
-                    "type": "missing_inputs",
-                    "message": "Upload production_plan, rates, and capacities to compute feasibility.",
+                    "type": "missing_setup",
+                    "message": "Upload setup_lines and setup_rates to compute feasibility.",
                 }
             ],
             "actions": [],
         }
 
-    production = production.fillna("")
+    if production_plan.empty:
+        production_plan = _build_baseline_plan(run_demand, setup_lines, setup_rates)
 
-    rates_keyed = _map_lookup(rates, ["sku", "line"], "rate_per_hour")
-    cap_keyed = _map_lookup(capacities, ["week", "line"], "available_hours")
-    family_by_sku = _map_lookup(family_map, ["sku"], "family")
-    campaign_by_sku = _map_lookup(family_map, ["sku"], "campaign_group")
+    production_plan = production_plan.fillna("")
 
-    avg_setup = _avg_setup_by_line(setup_matrix)
+    rates_keyed = _map_lookup(setup_rates, ["sku", "line"], "rate_per_hour")
+    family_by_sku = _map_lookup(setup_skus, ["sku"], "family")
+    campaign_by_sku = _map_lookup(setup_skus, ["sku"], "campaign_group")
+
+    avg_setup = _avg_setup_by_line(changeovers)
 
     capacity_overload_total = 0.0
     setup_clean_loss_total = 0.0
@@ -195,49 +226,56 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     material_deficits = 0
 
     # Precompute resource usage per sku
-    resource_usage = {}
-    if not sku_resource_usage.empty and {"sku", "resource"}.issubset(sku_resource_usage.columns):
-        for _, row in sku_resource_usage.iterrows():
+    sku_resource_usage = {}
+    if not resource_usage.empty and {"sku", "resource"}.issubset(resource_usage.columns):
+        for _, row in resource_usage.iterrows():
             sku = str(row.get("sku"))
-            resource = str(row.get("resource"))
-            resource_usage.setdefault(sku, []).append(row)
+            sku_resource_usage.setdefault(sku, []).append(row)
 
     resource_capacity = {}
-    if not resources.empty and {"resource", "week"}.issubset(resources.columns):
-        for _, row in resources.iterrows():
+    if not shared_resources.empty and {"resource", "week"}.issubset(shared_resources.columns):
+        for _, row in shared_resources.iterrows():
             resource = str(row.get("resource"))
             week = str(row.get("week"))
             resource_capacity[(resource, week)] = _safe_float(row.get("available_hours"), 0.0)
 
-    # Build list of weeks for scans
-    week_list = sorted({str(w) for w in production["week"]}, key=_week_sort_key)
+    week_list = sorted({str(w) for w in production_plan["week"]}, key=_week_sort_key)
+
+    # Capacity map by week/line using defaults
+    cap_keyed = {}
+    if not setup_lines.empty and "line" in setup_lines.columns:
+        for _, row in setup_lines.iterrows():
+            line = str(row.get("line"))
+            default_hours = _safe_float(row.get("default_available_hours_per_week"), 0.0)
+            for week in week_list:
+                cap_keyed[(week, line)] = default_hours
 
     # Material availability per component per week
     component_available: Dict[str, Dict[str, float]] = {}
-    if not bom.empty and not production.empty:
+    if not setup_bom.empty and not production_plan.empty:
         on_hand = {}
-        if not inventory.empty and "sku" in inventory.columns:
-            for _, row in inventory.iterrows():
+        if not run_inventory.empty and "sku" in run_inventory.columns:
+            for _, row in run_inventory.iterrows():
                 sku = str(row.get("sku"))
                 on_hand[sku] = on_hand.get(sku, 0.0) + _safe_float(row.get("on_hand_qty"), 0.0)
         inbound_map: Dict[Tuple[str, str], float] = {}
-        if not inbound.empty and {"sku", "week"}.issubset(inbound.columns):
-            for _, row in inbound.iterrows():
+        if not run_inbound.empty and {"sku", "week"}.issubset(run_inbound.columns):
+            for _, row in run_inbound.iterrows():
                 sku = str(row.get("sku"))
                 week = str(row.get("week"))
                 inbound_map[(sku, week)] = inbound_map.get((sku, week), 0.0) + _safe_float(row.get("qty"), 0.0)
 
-        for component in bom["component_sku"].dropna().astype(str).unique().tolist():
+        for component in setup_bom["component_sku"].dropna().astype(str).unique().tolist():
             available = on_hand.get(component, 0.0)
             component_available[component] = {}
             for week in week_list:
                 available += inbound_map.get((component, week), 0.0)
                 component_available[component][week] = available
 
-    # Precompute demand by campaign group for MUST_RUN_TOGETHER
+    # Campaign demand for MUST_RUN_TOGETHER
     demand_by_campaign: Dict[str, Dict[str, float]] = {}
-    if not demand.empty and "sku" in demand.columns and "week" in demand.columns:
-        for _, row in demand.iterrows():
+    if not run_demand.empty and "sku" in run_demand.columns and "week" in run_demand.columns:
+        for _, row in run_demand.iterrows():
             sku = str(row.get("sku"))
             week = str(row.get("week"))
             qty = _safe_float(row.get("qty"), 0.0)
@@ -246,14 +284,8 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
                 continue
             demand_by_campaign.setdefault(campaign, {})[week] = demand_by_campaign.get(campaign, {}).get(week, 0.0) + qty
 
-    # Campaign rules index
-    campaign_rules_active = []
-    if not campaign_rules.empty:
-        for _, row in campaign_rules.iterrows():
-            campaign_rules_active.append(row)
-
     # Precompute line/week groups for setup and capacity
-    grouped = production.groupby(["week", "line"], dropna=False)
+    grouped = production_plan.groupby(["week", "line"], dropna=False)
     setup_hours_by_line_week: Dict[Tuple[str, str], float] = {}
     processing_hours_by_line_week: Dict[Tuple[str, str], float] = {}
 
@@ -265,7 +297,7 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
                 families.append(str(family))
         unique_families = list(dict.fromkeys(families))
         transitions = max(len(unique_families) - 1, 0)
-        avg = avg_setup.get(str(line), 1.0)
+        avg = avg_setup.get(str(line), 0.5)
         setup_hours = transitions * avg
         setup_hours_by_line_week[(str(week), str(line))] = setup_hours
         setup_clean_loss_total += setup_hours
@@ -280,11 +312,11 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
 
     # Shared resource loads by week
     resource_load: Dict[Tuple[str, str], float] = {}
-    for _, row in production.iterrows():
+    for _, row in production_plan.iterrows():
         week = str(row.get("week"))
         sku = str(row.get("sku"))
         qty = _safe_float(row.get("qty"), 0.0)
-        for usage in resource_usage.get(sku, []):
+        for usage in sku_resource_usage.get(sku, []):
             resource = str(usage.get("resource"))
             hours_per_unit = _safe_float(usage.get("hours_per_unit"), 0.0)
             hours_per_batch = _safe_float(usage.get("hours_per_batch"), 0.0)
@@ -302,7 +334,7 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
 
     # Campaign rule aggregations
     campaign_agg: Dict[Tuple[str, str], Dict[str, float]] = {}
-    for _, row in production.iterrows():
+    for _, row in production_plan.iterrows():
         week = str(row.get("week"))
         line = str(row.get("line"))
         sku = str(row.get("sku"))
@@ -317,8 +349,7 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
         campaign_agg[key]["qty"] += qty
         campaign_agg[key]["hours"] += hours
 
-    # Main row evaluation
-    for _, row in production.iterrows():
+    for _, row in production_plan.iterrows():
         week = str(row.get("week"))
         sku = str(row.get("sku"))
         line = str(row.get("line"))
@@ -334,7 +365,6 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
         required_total = total_processing + setup_hours
         deficit_hours = max(required_total - available, 0.0)
 
-        # Distribute capacity deficit by processing share
         deficit_share = 0.0
         if deficit_hours > 0 and total_processing > 0:
             deficit_share = deficit_hours * (processing_hours / total_processing)
@@ -345,36 +375,33 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             row_constraints.append("Capacity overload")
             capacity_overload_total += deficit_share
 
-        if not _match_time_window(row, time_windows, family_map):
+        if not _match_time_window(row, time_windows, setup_skus):
             row_constraints.append("Time window")
 
         if _is_frozen(row, frozen):
             row_constraints.append("Frozen")
 
-        # Material feasibility
-        if not bom.empty:
-            components = bom[bom["fg_sku"].astype(str) == sku]
+        if not setup_bom.empty:
+            components = setup_bom[setup_bom["fg_sku"].astype(str) == sku]
             for _, comp in components.iterrows():
                 component = str(comp.get("component_sku"))
                 usage = _safe_float(comp.get("usage_per_fg"), 0.0)
                 need = qty * usage
-                available = component_available.get(component, {}).get(week, 0.0)
-                if available - need < 0:
+                available_comp = component_available.get(component, {}).get(week, 0.0)
+                if available_comp - need < 0:
                     row_constraints.append("Material deficit")
                     material_deficits += 1
                     break
 
-        # Shared resources
         if resource_overload:
-            for usage in resource_usage.get(sku, []):
+            for usage in sku_resource_usage.get(sku, []):
                 resource = str(usage.get("resource"))
                 if (resource, week) in resource_overload:
                     row_constraints.append("Shared resource overload")
                     break
 
-        # Campaign rules
         campaign = str(campaign_by_sku.get((sku,), ""))
-        for rule in campaign_rules_active:
+        for _, rule in campaign_rules.iterrows() if not campaign_rules.empty else []:
             rule_campaign = str(rule.get("campaign_group", ""))
             if rule_campaign and rule_campaign != campaign:
                 continue
@@ -406,7 +433,6 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
                 if campaign and demand_by_campaign.get(campaign):
                     row_constraints.append("Campaign must-run")
 
-        # MOQ / pack
         if not parameters.empty and "sku" in parameters.columns:
             match = parameters[parameters["sku"].astype(str) == sku]
             if not match.empty:
@@ -445,8 +471,8 @@ def compute_plan(files: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             infeasible += 1
 
         earliest_week = None
-        if primary_constraint == "Material deficit" and bom is not None:
-            components = bom[bom["fg_sku"].astype(str) == sku]
+        if primary_constraint == "Material deficit" and not setup_bom.empty:
+            components = setup_bom[setup_bom["fg_sku"].astype(str) == sku]
             if not components.empty:
                 for _, comp in components.iterrows():
                     component = str(comp.get("component_sku"))

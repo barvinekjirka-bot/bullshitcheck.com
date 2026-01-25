@@ -4,6 +4,13 @@ export type Run = {
   status: string;
   created_at: string;
   summary: Record<string, unknown>;
+  workspace_id?: string | null;
+};
+
+export type Workspace = {
+  id: string;
+  name: string;
+  created_at: string;
 };
 
 export type ValidationIssue = {
@@ -53,11 +60,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function createRun(name: string): Promise<Run> {
+export async function createRun(name: string, workspaceId?: string): Promise<Run> {
   return request<Run>("/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, workspace_id: workspaceId }),
   });
 }
 
@@ -78,6 +85,32 @@ export async function validateRun(runId: string): Promise<ValidationReport> {
 
 export async function computeRun(runId: string): Promise<ComputeResult> {
   return request<ComputeResult>(`/runs/${runId}/compute`, {
+    method: "POST",
+  });
+}
+
+export async function createWorkspace(name: string): Promise<Workspace> {
+  return request<Workspace>("/workspaces", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function uploadSetupFile(workspaceId: string, file: File) {
+  const data = new FormData();
+  data.append("file", file);
+  return request<{ status: string; file: { name: string; rows: number } }>(
+    `/workspaces/${workspaceId}/setup/upload`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+export async function validateSetup(workspaceId: string): Promise<ValidationReport> {
+  return request<ValidationReport>(`/workspaces/${workspaceId}/setup/validate`, {
     method: "POST",
   });
 }

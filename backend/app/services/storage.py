@@ -2,6 +2,8 @@ import uuid
 from typing import Dict, Any
 
 
+WORKSPACES: Dict[str, Dict[str, Any]] = {}
+WORKSPACE_FILES: Dict[str, Dict[str, Any]] = {}
 RUNS: Dict[str, Dict[str, Any]] = {}
 RUN_FILES: Dict[str, Dict[str, Any]] = {}
 RUN_RESULTS: Dict[str, Dict[str, Any]] = {}

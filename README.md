@@ -37,11 +37,12 @@ docker-compose up --build
 ## API (current scaffold)
 
 - Auth: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`
-- Runs: `POST /runs`, `POST /runs/{id}/upload`, `POST /runs/{id}/validate`, `POST /runs/{id}/compute`, `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/export.xlsx`, `DELETE /runs/{id}`
+- Workspaces: `POST /workspaces`, `GET /workspaces`, `GET /workspaces/{id}`, `POST /workspaces/{id}/setup/upload`, `POST /workspaces/{id}/setup/validate`
+- Runs: `POST /runs` (with `workspace_id`), `POST /runs/{id}/upload`, `POST /runs/{id}/validate`, `POST /runs/{id}/compute`, `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/export.xlsx`, `DELETE /runs/{id}`
 - Rules: `GET/POST/PUT/DELETE /rules/{rule_type}`
 
 ## Notes
 
-The compute engine includes deterministic checks for capacity/setup, time windows, campaigns, shared resources, materials, MOQ/pack, and frozen constraints. Extend `backend/app/services/compute.py` for richer sequencing and multi-week heuristics.
+The compute engine uses setup master data (workspace) plus weekly run inputs. It includes deterministic checks for capacity/setup, time windows, campaigns, shared resources, materials, MOQ/pack, and frozen constraints. Extend `backend/app/services/compute.py` for richer sequencing and multi-week heuristics.
 
-Uploads are stored locally under `backend/uploads/<run_id>/` and are not committed to git.
+Uploads are stored locally under `backend/uploads/workspaces/<workspace_id>/` and `backend/uploads/runs/<run_id>/` and are not committed to git.

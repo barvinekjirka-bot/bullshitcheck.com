@@ -16,6 +16,19 @@ router = APIRouter(prefix="/runs", tags=["runs"])
 
 @router.post("", response_model=RunOut)
 def create_run(payload: RunCreate):
+    workspace_id = payload.workspace_id
+    if not workspace_id:
+        existing = next(iter(storage.WORKSPACES.values()), None)
+        if existing:
+            workspace_id = existing["id"]
+        else:
+            workspace_id = storage.new_id()
+            storage.WORKSPACES[workspace_id] = {
+                "id": workspace_id,
+                "name": "Default workspace",
+                "created_at": datetime.utcnow(),
+            }
+            storage.WORKSPACE_FILES[workspace_id] = {}
     run_id = storage.new_id()
     run = {
         "id": run_id,
@@ -23,6 +36,7 @@ def create_run(payload: RunCreate):
         "status": "created",
         "created_at": datetime.utcnow(),
         "summary": {},
+        "workspace_id": workspace_id,
     }
     storage.RUNS[run_id] = run
     storage.RUN_FILES[run_id] = {}
@@ -48,7 +62,7 @@ def upload_file(run_id: str, file: UploadFile = File(...)):
         raise HTTPException(status_code=404, detail="Run not found")
     content = file.file.read()
     upload_root = Path(settings.upload_dir)
-    run_dir = upload_root / run_id
+    run_dir = upload_root / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     target_path = run_dir / file.filename
     target_path.write_bytes(content)
@@ -63,7 +77,7 @@ def upload_file(run_id: str, file: UploadFile = File(...)):
 def validate_run(run_id: str):
     if run_id not in storage.RUNS:
         raise HTTPException(status_code=404, detail="Run not found")
-    report = validate_files(storage.RUN_FILES.get(run_id, {}))
+    report = validate_files(storage.RUN_FILES.get(run_id, {}), mode="run")
     storage.RUNS[run_id]["status"] = "validated"
     return report
 
@@ -72,7 +86,9 @@ def validate_run(run_id: str):
 def compute_run(run_id: str):
     if run_id not in storage.RUNS:
         raise HTTPException(status_code=404, detail="Run not found")
-    result = compute_plan(storage.RUN_FILES.get(run_id, {}))
+    workspace_id = storage.RUNS[run_id].get("workspace_id")
+    setup_files = storage.WORKSPACE_FILES.get(workspace_id, {}) if workspace_id else {}
+    result = compute_plan(setup_files, storage.RUN_FILES.get(run_id, {}))
     storage.RUN_RESULTS[run_id] = result
     storage.RUNS[run_id]["status"] = "computed"
     storage.RUNS[run_id]["summary"] = result.get("kpis", {})
@@ -93,7 +109,7 @@ def delete_run(run_id: str):
     if run_id not in storage.RUNS:
         raise HTTPException(status_code=404, detail="Run not found")
     upload_root = Path(settings.upload_dir)
-    run_dir = upload_root / run_id
+    run_dir = upload_root / "runs" / run_id
     if run_dir.exists() and run_dir.is_dir():
         shutil.rmtree(run_dir)
     storage.RUNS.pop(run_id, None)

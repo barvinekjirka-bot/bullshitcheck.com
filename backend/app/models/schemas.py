@@ -21,6 +21,17 @@ class UserOut(BaseModel):
 
 class RunCreate(BaseModel):
     name: str = Field(default="New run")
+    workspace_id: Optional[str] = None
+
+
+class WorkspaceCreate(BaseModel):
+    name: str = Field(default="New workspace")
+
+
+class WorkspaceOut(BaseModel):
+    id: str
+    name: str
+    created_at: datetime
 
 
 class RunOut(BaseModel):
@@ -29,6 +40,7 @@ class RunOut(BaseModel):
     status: str
     created_at: datetime
     summary: Dict[str, Any] = Field(default_factory=dict)
+    workspace_id: Optional[str] = None
 
 
 class FileSummary(BaseModel):

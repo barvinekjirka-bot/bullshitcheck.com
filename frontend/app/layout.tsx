@@ -32,6 +32,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <Link className="rounded-full border border-base-200 px-4 py-2 hover:border-base-300 dark:border-base-700" href="/">
                   Runs
                 </Link>
+                <Link className="rounded-full border border-base-200 px-4 py-2 hover:border-base-300 dark:border-base-700" href="/setup">
+                  Setup
+                </Link>
                 <Link className="rounded-full border border-base-200 px-4 py-2 hover:border-base-300 dark:border-base-700" href="/upload">
                   Upload Wizard
                 </Link>

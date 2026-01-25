@@ -45,12 +45,20 @@ export default function HomePage() {
         <SectionHeader
           title="Recent runs"
           action={
-            <Link
-              className="rounded-full bg-accent-600 px-5 py-2 text-sm font-semibold text-base-900 shadow-glow transition hover:bg-accent-500"
-              href="/upload"
-            >
-              New run
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                className="rounded-full border border-base-200 px-4 py-2 text-sm font-semibold text-base-700 transition hover:border-base-300 dark:border-base-700 dark:text-base-200"
+                href="/setup"
+              >
+                Setup workspace
+              </Link>
+              <Link
+                className="rounded-full bg-accent-600 px-5 py-2 text-sm font-semibold text-base-900 shadow-glow transition hover:bg-accent-500"
+                href="/upload"
+              >
+                New run
+              </Link>
+            </div>
           }
         />
         <div className="grid gap-6 md:grid-cols-3">

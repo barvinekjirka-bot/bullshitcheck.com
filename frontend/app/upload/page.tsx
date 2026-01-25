@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardHeader, Badge, Button, Chip } from "@/components/ui";
 import { UploadCloud, CheckCircle2, AlertCircle } from "lucide-react";
 import { createRun, uploadFile, validateRun, computeRun, ValidationReport, ComputeResult } from "@/lib/api";
@@ -17,6 +17,7 @@ type LocalFile = {
 export default function UploadPage() {
   const router = useRouter();
   const [runId, setRunId] = useState<string | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [files, setFiles] = useState<LocalFile[]>([]);
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [compute, setCompute] = useState<ComputeResult | null>(null);
@@ -36,13 +37,25 @@ export default function UploadPage() {
     return "bad" as const;
   }, [validation]);
 
+  useEffect(() => {
+    const stored = localStorage.getItem("pfc:workspaceId");
+    if (stored) setWorkspaceId(stored);
+  }, []);
+
   const ensureRun = async () => {
     if (runId) return runId;
     const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
-    const run = await createRun(`Run ${stamp}`);
+    const run = await createRun(`Run ${stamp}`, workspaceId ?? undefined);
     setRunId(run.id);
     localStorage.setItem("pfc:lastRunId", run.id);
     return run.id;
+  };
+
+  const ensureWorkspaceFromStorage = () => {
+    if (workspaceId) return workspaceId;
+    const stored = localStorage.getItem("pfc:workspaceId");
+    if (stored) setWorkspaceId(stored);
+    return stored;
   };
 
   const setFileStatus = (name: string, status: LocalFile["status"], rows?: number) => {
@@ -55,6 +68,7 @@ export default function UploadPage() {
 
   const handleFileUpload = async (selected: FileList | null) => {
     if (!selected) return;
+    ensureWorkspaceFromStorage();
     setError(null);
     setLoading((prev) => ({ ...prev, upload: true }));
     const currentRunId = await ensureRun();
@@ -138,9 +152,9 @@ export default function UploadPage() {
             }}
           >
             <UploadCloud className="mx-auto mb-3" size={28} />
-            <p className="text-sm font-semibold text-base-800 dark:text-base-100">Drop CSV/XLSX here</p>
+            <p className="text-sm font-semibold text-base-800 dark:text-base-100">Drop weekly CSVs here</p>
             <p className="mt-2 text-xs text-base-500 dark:text-base-300">
-              Auto-detects sheets, highlights missing columns. Select multiple files at once.
+              Required weekly files: run_demand, run_inventory, run_inbound. Optional: run_production_plan.
             </p>
             <input
               className="hidden"
@@ -166,6 +180,11 @@ export default function UploadPage() {
               <p className="text-sm font-semibold text-base-700 dark:text-base-200">Data quality score</p>
               <Badge tone={qualityTone} label={validation ? `${validation.score} / 100` : "Pending"} />
             </div>
+            {!workspaceId ? (
+              <p className="text-xs text-amber-500">
+                No workspace found. Please complete Setup first so rates/lines can be used for compute.
+              </p>
+            ) : null}
             {loading.validate ? (
               <div className="grid gap-2">
                 <div className="skeleton h-2 w-2/3" />
