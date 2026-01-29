@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Card, CardHeader, Badge, Button, SectionHeader, Chip } from "@/components/ui";
 import { Filter, FileDown, Sparkles } from "lucide-react";
 import { ActionRow, computeRun, exportRun } from "@/lib/api";
@@ -21,7 +21,7 @@ const explainMap: Record<string, { why: string; fix: string }> = {
   },
 };
 
-export default function ActionListPage() {
+function ActionListContent() {
   const params = useSearchParams();
   const [runId, setRunId] = useState<string | null>(null);
   const [actions, setActions] = useState<ActionRow[]>([]);
@@ -170,5 +170,13 @@ export default function ActionListPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function ActionListPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-base-500">Loading actions...</p>}>
+      <ActionListContent />
+    </Suspense>
   );
 }
