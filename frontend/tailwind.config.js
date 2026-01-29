@@ -40,8 +40,8 @@ module.exports = {
         glow: "0 0 0 1px rgba(45, 212, 191, 0.3), 0 12px 32px rgba(45, 212, 191, 0.25)",
       },
       fontFamily: {
-        sans: ["Space Grotesk", "ui-sans-serif", "system-ui"],
-        mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular"],
+        sans: ["Sora", "ui-sans-serif", "system-ui"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular"],
       },
     },
   },

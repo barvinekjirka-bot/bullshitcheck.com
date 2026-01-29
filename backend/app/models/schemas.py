@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
+from typing import Literal
 
 
 class Token(BaseModel):
@@ -86,3 +87,35 @@ class RuleItem(BaseModel):
     valid_to_week: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+
+
+class AnalyzeTextRequest(BaseModel):
+    text: str
+    tone: Literal["polite", "direct", "brutal"] = "brutal"
+    input_style: Literal["plain", "structured"] = "structured"
+    mode: Literal["executive", "audit"] = "audit"
+    evidence_keywords: Optional[List[str]] = None
+
+
+class IssueItem(BaseModel):
+    type: Literal["vague_language", "missing_anchor", "non_actionable", "contradiction"]
+    severity: Literal["high", "medium", "low"]
+    location: str
+    missing: List[Literal["metric", "time_period", "baseline", "action"]]
+    why: str
+    fix: str
+    claim_id: Optional[str] = None
+    tags: Optional[List[str]] = None
+
+
+class AnalyzeTextResponse(BaseModel):
+    mode: Literal["executive", "audit"]
+    score: int
+    label: Literal["SOLID", "QUESTIONABLE", "RISKY"]
+    counts: Dict[str, int]
+    raw_points: int
+    score_base: int
+    hard_rules: Dict[str, bool]
+    top_issues: List[Dict[str, Any]]
+    issues: List[IssueItem]
+    summary: Dict[str, int]

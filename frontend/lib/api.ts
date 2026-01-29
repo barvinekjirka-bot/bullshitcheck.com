@@ -49,6 +49,51 @@ export type ComputeResult = {
   actions: ActionRow[];
 };
 
+export type IssueItem = {
+  type: "vague_language" | "missing_anchor" | "non_actionable" | "contradiction";
+  severity: "high" | "medium" | "low";
+  location: string;
+  missing: Array<"metric" | "time_period" | "baseline" | "action">;
+  why: string;
+  fix: string;
+  claim_id?: string | null;
+  tags?: string[] | null;
+};
+
+export type AnalyzeTextResponse = {
+  mode: "executive" | "audit";
+  score: number;
+  label: "SOLID" | "QUESTIONABLE" | "RISKY";
+  counts: {
+    high: number;
+    medium: number;
+    low: number;
+  };
+  raw_points: number;
+  score_base: number;
+  hard_rules: Record<string, boolean>;
+  top_issues: Array<{
+    type: IssueItem["type"];
+    severity: IssueItem["severity"];
+    location: string;
+    impact: number;
+  }>;
+  issues: IssueItem[];
+  summary: {
+    high: number;
+    medium: number;
+    low: number;
+  };
+};
+
+export type AnalyzeTextRequest = {
+  text: string;
+  tone: "polite" | "direct" | "brutal";
+  input_style: "plain" | "structured";
+  mode: "executive" | "audit";
+  evidence_keywords?: string[] | null;
+};
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -117,4 +162,65 @@ export async function validateSetup(workspaceId: string): Promise<ValidationRepo
 
 export function exportRun(runId: string) {
   window.location.href = `${API_URL}/runs/${runId}/export.xlsx`;
+}
+
+export async function analyzeText(payload: AnalyzeTextRequest): Promise<AnalyzeTextResponse> {
+  return request<AnalyzeTextResponse>("/analyze-text", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function analyzeFile(file: File, sheet: string, columns: string): Promise<AnalyzeTextResponse> {
+  const data = new FormData();
+  data.append("file", file);
+  data.append("sheet", sheet);
+  data.append("columns", columns);
+  return request<AnalyzeTextResponse>("/analyze-file", {
+    method: "POST",
+    body: data,
+  });
+}
+
+export type ExcelMetadata = {
+  sheets: string[];
+  columns: Record<string, string[]>;
+};
+
+export async function fetchExcelMetadata(file: File): Promise<ExcelMetadata> {
+  const data = new FormData();
+  data.append("file", file);
+  return request<ExcelMetadata>("/excel-metadata", {
+    method: "POST",
+    body: data,
+  });
+}
+
+export async function extractExcelText(file: File, sheet: string, columns: string): Promise<{ text: string }> {
+  const data = new FormData();
+  data.append("file", file);
+  data.append("sheet", sheet);
+  data.append("columns", columns);
+  return request<{ text: string }>("/excel-extract", {
+    method: "POST",
+    body: data,
+  });
+}
+
+export async function fetchExcelPreview(
+  file: File,
+  sheet: string,
+  columns: string,
+  rowTemplate: string
+): Promise<{ preview: string[] }> {
+  const data = new FormData();
+  data.append("file", file);
+  data.append("sheet", sheet);
+  data.append("columns", columns);
+  data.append("row_template", rowTemplate);
+  return request<{ preview: string[] }>("/excel-preview", {
+    method: "POST",
+    body: data,
+  });
 }

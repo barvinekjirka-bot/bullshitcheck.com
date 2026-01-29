@@ -1,5 +1,10 @@
 /backend/uploads/
 /backend/.venv/
+/backend/.env.local
+/backend/backend.log
+/frontend/.env.local
+/frontend/.next/
+**/__pycache__/
 /frontend/node_modules/
  /frontend/.next/
  **/__pycache__/
